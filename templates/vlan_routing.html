@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}VLAN &amp; Routing{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>VLAN, ACL, OSPF, HSRP &amp; Resilience</h1>
+    <p>Single-source-of-truth control plane state, ACL Packet Tracer tester, live HSRP failover controls, and SPOF proof.</p>
+  </div>
+  <span class="badge badge-up" id="vr-resilience-pill">Resilience: —%</span>
+</div>
+
+<!-- VLAN Table -->
+<section class="card">
+  <div class="card-header"><div class="card-title">VLAN &amp; Gateway Plan (HSRP Virtual IPs ending in .1)</div></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>VLAN</th><th>Name</th><th>Subnet</th><th>HSRP Active / Standby</th><th>STP Root</th><th>Inbound ACL</th><th>Ports</th></tr>
+      </thead>
+      <tbody id="vlan-tbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ACL Packet Tracer + Matrix Heatmap -->
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">ACL Packet Tracer Tool</div>
+        <div class="card-subtitle">Test any packet and inspect the first-match line &amp; trace</div>
+      </div>
+    </div>
+    <form id="acl-test-form" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+      <div>
+        <label class="form-label" for="acl-name">Inbound ACL</label>
+        <select class="select" id="acl-name">
+          <option value="GUEST-IN">GUEST-IN (VLAN 40)</option>
+          <option value="HR-IN">HR-IN (VLAN 10)</option>
+          <option value="FINANCE-IN">FINANCE-IN (VLAN 20)</option>
+          <option value="IT-IN">IT-IN (VLAN 30)</option>
+          <option value="SERVERS-IN">SERVERS-IN (VLAN 50)</option>
+          <option value="VOIP-IN">VOIP-IN (VLAN 60)</option>
+          <option value="MGMT-IN">MGMT-IN (VLAN 99)</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="acl-proto">Protocol</label>
+        <select class="select" id="acl-proto">
+          <option value="tcp">TCP</option>
+          <option value="udp">UDP</option>
+          <option value="ip">IP</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" for="acl-src">Source IP</label>
+        <input class="input mono" id="acl-src" value="10.10.40.77" required>
+      </div>
+      <div>
+        <label class="form-label" for="acl-dst">Destination IP</label>
+        <input class="input mono" id="acl-dst" value="10.10.99.2" required>
+      </div>
+      <div>
+        <label class="form-label" for="acl-port">Destination Port</label>
+        <input class="input mono" id="acl-port" type="number" value="22">
+      </div>
+      <div style="display:flex;align-items:flex-end;">
+        <button type="submit" class="btn btn-primary" style="width:100%;">Trace Packet</button>
+      </div>
+    </form>
+    <div id="acl-trace-output" class="code-block">Submit a packet above to trace ACL evaluation line by line.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">ACL Policy Matrix Heatmap</div>
+        <div class="card-subtitle">Source VLAN × Destination VLAN (first-match result)</div>
+      </div>
+    </div>
+    <div class="table-wrap" id="acl-matrix-wrap"></div>
+  </div>
+</section>
+
+<!-- HSRP Board with Fail/Recover -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">HSRP Status Board (Groups = VLAN ID, Preempt, Hello 1s / Hold 3s)</div>
+      <div class="card-subtitle">Load-shared across DIST-SW1 (10/20/30/99) and DIST-SW2 (40/50/60)</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-outline-purple btn-sm" onclick="hsrpAction('fail','DIST-SW1')">Fail DIST-SW1</button>
+      <button class="btn btn-sand btn-sm" onclick="hsrpAction('recover','DIST-SW1')">Recover DIST-SW1</button>
+      <button class="btn btn-outline-purple btn-sm" onclick="hsrpAction('fail','DIST-SW2')">Fail DIST-SW2</button>
+      <button class="btn btn-sand btn-sm" onclick="hsrpAction('recover','DIST-SW2')">Recover DIST-SW2</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Group</th><th>VLAN</th><th>Virtual IP</th><th>Active</th><th>Standby</th><th>DIST-SW1</th><th>DIST-SW2</th></tr></thead>
+      <tbody id="hsrp-tbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- OSPF + EtherChannel / SPOF -->
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header"><div class="card-title">OSPF Neighbors &amp; Routing Table (Area 0, MD5)</div></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Local</th><th>Neighbor</th><th>Subnet</th><th>Cost</th><th>State</th></tr></thead>
+        <tbody id="ospf-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><div class="card-title">LACP EtherChannels &amp; SPOF Analyzer</div></div>
+    <div id="spof-summary" style="margin-bottom:12px;font-size:13px;"></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Bundle</th><th>Link</th><th>Members</th><th>Status</th></tr></thead>
+        <tbody id="po-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadVlanRouting() {
+    const data = await window.IDSIPS.apiFetch("/api/vlan-routing");
+    document.getElementById("vr-resilience-pill").textContent = `Resilience: ${data.resilience.score}% (${data.resilience.spof_count} SPOF)`;
+
+    document.getElementById("vlan-tbody").innerHTML = data.vlans.map((v) => `
+      <tr>
+        <td class="mono"><strong>${v.id}</strong></td>
+        <td><strong>${window.IDSIPS.esc(v.name)}</strong></td>
+        <td class="mono">${window.IDSIPS.esc(v.subnet)}</td>
+        <td>${v.hsrp_active ? `${window.IDSIPS.esc(v.hsrp_active)} / ${window.IDSIPS.esc(v.hsrp_standby)}` : "No SVI"}</td>
+        <td>${window.IDSIPS.esc(v.stp_root_primary)}</td>
+        <td class="mono">${window.IDSIPS.esc(v.acl_name || "—")}</td>
+        <td style="font-size:12px;">${window.IDSIPS.esc(v.ports)}</td>
+      </tr>
+    `).join("");
+
+    // Matrix
+    const matrix = data.acl_matrix || [];
+    const headers = matrix.length ? matrix[0].cells.map((c) => `<th>${window.IDSIPS.esc(c.dst_name)}</th>`).join("") : "";
+    const rows = matrix.map((r) => `
+      <tr>
+        <th>${window.IDSIPS.esc(r.src_name)}</th>
+        ${r.cells.map((c) => {
+          const cls = c.action === "permit" ? "heatmap-permit" : c.action === "deny" ? "heatmap-deny" : "heatmap-same";
+          return `<td class="heatmap-cell ${cls}">${c.action === "same" ? "—" : c.action.toUpperCase()}</td>`;
+        }).join("")}
+      </tr>
+    `).join("");
+    document.getElementById("acl-matrix-wrap").innerHTML = `<table class="data-table"><thead><tr><th>SRC \\ DST</th>${headers}</tr></thead><tbody>${rows}</tbody></table>`;
+
+    // HSRP
+    document.getElementById("hsrp-tbody").innerHTML = data.hsrp.map((g) => `
+      <tr>
+        <td class="mono"><strong>${g.group_id}</strong></td>
+        <td>VLAN ${g.vlan} (${window.IDSIPS.esc(g.vlan_name)})</td>
+        <td class="mono">${window.IDSIPS.esc(g.vip)}</td>
+        <td>${window.IDSIPS.statusBadge(g.active)}</td>
+        <td>${window.IDSIPS.esc(g.standby)}</td>
+        <td class="mono">${g.members["DIST-SW1"].state} (p${g.members["DIST-SW1"].priority})</td>
+        <td class="mono">${g.members["DIST-SW2"].state} (p${g.members["DIST-SW2"].priority})</td>
+      </tr>
+    `).join("");
+
+    // OSPF
+    document.getElementById("ospf-tbody").innerHTML = data.ospf.neighbors.map((n) => `
+      <tr>
+        <td class="mono">${window.IDSIPS.esc(n.local)}</td>
+        <td class="mono">${window.IDSIPS.esc(n.neighbor)}</td>
+        <td class="mono">${window.IDSIPS.esc(n.subnet)}</td>
+        <td>${n.cost}</td>
+        <td>${window.IDSIPS.statusBadge(n.state)}</td>
+      </tr>
+    `).join("");
+
+    // SPOF + Bundles
+    const r = data.resilience;
+    document.getElementById("spof-summary").innerHTML = `
+      <strong>SPOF Result:</strong> ${r.spof_count} Single Points of Failure ·
+      <strong>Score:</strong> ${r.score}% (${r.checks_passed}/${r.checks_total} failover checks passed).
+      <div style="font-size:11px;opacity:0.72;margin-top:2px;">${window.IDSIPS.esc(r.excluded_note)}</div>
+    `;
+    document.getElementById("po-tbody").innerHTML = data.stp.bundles.map((b) => `
+      <tr>
+        <td class="mono"><strong>${window.IDSIPS.esc(b.bundle)}</strong></td>
+        <td class="mono">${window.IDSIPS.esc(b.source)} ↔ ${window.IDSIPS.esc(b.target)}</td>
+        <td>${b.members_up}/${b.members_total}</td>
+        <td>${window.IDSIPS.statusBadge(b.status)}</td>
+      </tr>
+    `).join("");
+  }
+
+  window.hsrpAction = async function (act, deviceId) {
+    await window.IDSIPS.apiFetch(`/api/hsrp/${act}`, { method: "POST", body: { device_id: deviceId } });
+    await loadVlanRouting();
+    window.IDSIPS.toast(`HSRP ${act.toUpperCase()} executed for ${deviceId}.`);
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    loadVlanRouting();
+    document.getElementById("acl-test-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await window.IDSIPS.apiFetch("/api/acl/test", {
+        method: "POST",
+        body: {
+          acl_name: document.getElementById("acl-name").value,
+          protocol: document.getElementById("acl-proto").value,
+          src_ip: document.getElementById("acl-src").value.trim(),
+          dst_ip: document.getElementById("acl-dst").value.trim(),
+          dst_port: document.getElementById("acl-port").value,
+        },
+      });
+      document.getElementById("acl-trace-output").textContent =
+        `RESULT: ${res.action.toUpperCase()} (seq: ${res.matched_seq ?? "implicit-deny"}, hits: ${res.hit_count})\n` +
+        res.trace.join("\n");
+    });
+  });
+</script>
+{% endblock %}

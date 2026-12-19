@@ -1,0 +1,90 @@
+! ==========================================================
+! Paste-ready CLI config for DIST-SW1
+! Generated from network_topology.py (single source of truth)
+! ==========================================================
+!
+hostname DIST-SW1
+!
+enable secret 9 $9$secure_hash_placeholder
+ip domain-name enterprise.lab
+ip ssh version 2
+ip ssh time-out 60
+login block-for 120 attempts 3 within 60
+banner motd ^Authorized Enterprise Access Only - Lab Simulation^
+!
+spanning-tree mode rapid-pvst
+router ospf 1
+ router-id 10.255.0.11
+ passive-interface default
+ no passive-interface GigabitEthernet1/0/1
+ no passive-interface GigabitEthernet1/0/2
+!
+interface Vlan10
+ description HR
+ ip address 10.10.10.2 255.255.255.0
+ ip access-group HR-IN in
+ standby 10 ip 10.10.10.1
+ standby 10 priority 110
+ standby 10 preempt delay minimum 30
+ standby 10 timers 1 3
+!
+interface Vlan20
+ description FINANCE
+ ip address 10.10.20.2 255.255.255.0
+ ip access-group FINANCE-IN in
+ standby 20 ip 10.10.20.1
+ standby 20 priority 110
+ standby 20 preempt delay minimum 30
+ standby 20 timers 1 3
+!
+interface Vlan30
+ description IT
+ ip address 10.10.30.2 255.255.255.0
+ ip access-group IT-IN in
+ standby 30 ip 10.10.30.1
+ standby 30 priority 110
+ standby 30 preempt delay minimum 30
+ standby 30 timers 1 3
+!
+interface Vlan40
+ description GUEST
+ ip address 10.10.40.2 255.255.255.0
+ ip access-group GUEST-IN in
+ standby 40 ip 10.10.40.1
+ standby 40 priority 100
+ standby 40 preempt delay minimum 30
+ standby 40 timers 1 3
+!
+interface Vlan50
+ description SERVERS
+ ip address 10.10.50.2 255.255.255.0
+ ip access-group SERVERS-IN in
+ standby 50 ip 10.10.50.1
+ standby 50 priority 100
+ standby 50 preempt delay minimum 30
+ standby 50 timers 1 3
+!
+interface Vlan60
+ description VOIP
+ ip address 10.10.60.2 255.255.255.0
+ ip access-group VOIP-IN in
+ standby 60 ip 10.10.60.1
+ standby 60 priority 100
+ standby 60 preempt delay minimum 30
+ standby 60 timers 1 3
+!
+interface Vlan99
+ description MGMT
+ ip address 10.10.99.2 255.255.255.0
+ ip access-group MGMT-IN in
+ standby 99 ip 10.10.99.1
+ standby 99 priority 110
+ standby 99 preempt delay minimum 30
+ standby 99 timers 1 3
+!
+line vty 0 4
+ transport input ssh
+ access-class VTY-ADMIN in
+ exec-timeout 5 0
+ login local
+end

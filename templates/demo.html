@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Demo Mode{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Demo Mode, Case-Study Player &amp; Chaos Console</h1>
+    <p>Run a deterministic 50-attack live simulation, replay 3 narrated incidents, or inject link/device/EtherChannel failures.</p>
+  </div>
+  <button class="btn btn-sand btn-sm" id="btn-lab-reset">Reset Lab</button>
+</div>
+
+<!-- 50-Attack Live Simulation -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Live Attack Simulation (50 Attacks: 10× each type)</div>
+      <div class="card-subtitle">Port Scan, Brute Force, SQL Injection, DDoS, DNS Tunneling — streamed via SSE</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <select class="select" id="sim-mode-select" style="width:auto;">
+        <option value="IPS" selected>IPS Mode (Auto-Block)</option>
+        <option value="IDS">IDS Mode (Detect Only)</option>
+      </select>
+      <input class="input mono" id="sim-seed-input" type="number" placeholder="Seed (optional)" style="width:130px;">
+      <button class="btn btn-primary" id="btn-run-sim">Run Live Attack Simulation</button>
+    </div>
+  </div>
+
+  <div class="progress-track" style="margin-bottom:8px;"><div class="progress-fill" id="sim-progress-bar"></div></div>
+  <div id="sim-status-text" style="font-size:12px;font-weight:600;margin-bottom:12px;">IDLE — Ready to launch 50 simulated attacks.</div>
+
+  <div class="grid-4" style="margin-bottom:12px;">
+    <div class="card card-sand" style="padding:10px 12px;"><div class="kpi-label">Detected</div><div class="kpi-value" id="sim-detected">0</div></div>
+    <div class="card card-sand" style="padding:10px 12px;"><div class="kpi-label">Blocked</div><div class="kpi-value" id="sim-blocked">0</div></div>
+    <div class="card card-sand" style="padding:10px 12px;"><div class="kpi-label">Mean TTD</div><div class="kpi-value" id="sim-mttd">—</div></div>
+    <div class="card card-sand" style="padding:10px 12px;"><div class="kpi-label">Mean TTB</div><div class="kpi-value" id="sim-mttb">—</div></div>
+  </div>
+
+  <div id="sim-breakdown" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>
+
+  <div class="grid-2">
+    <div class="topo-wrap" style="padding:8px;">
+      <svg id="demo-mini-topo" class="topo-svg" aria-label="Attack Path Mini Topology"></svg>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Live Alert Feed</div>
+      <div class="ticker-list" id="sim-live-feed" style="max-height:280px;"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Case Study Replay Player -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Case-Study Replay Player</div>
+      <div class="card-subtitle">3 narrated enterprise incident timelines with step-by-step evidence</div>
+    </div>
+    <button class="btn btn-secondary btn-sm" id="btn-load-cases">Load Demo Case Studies</button>
+  </div>
+  <div class="grid-3" id="cases-list" style="margin-bottom:12px;"></div>
+  <div class="card card-sand" id="case-player-card" style="display:none;">
+    <div class="card-header">
+      <div class="card-title" id="case-player-title">Case Study</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sand btn-sm" id="btn-case-prev">Prev Step</button>
+        <button class="btn btn-primary btn-sm" id="btn-case-play">Play</button>
+        <button class="btn btn-sand btn-sm" id="btn-case-next">Next Step</button>
+      </div>
+    </div>
+    <div id="case-step-display"></div>
+  </div>
+</section>
+
+<!-- Chaos / Failure Injection Console -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Chaos / Failure Injection Console</div>
+      <div class="card-subtitle">Fail a router, switch, link, or EtherChannel member and watch OSPF, HSRP &amp; STP reconverge</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+    <button class="btn btn-outline-purple btn-sm" data-chaos-type="device" data-chaos-id="CORE-R1" data-chaos-action="fail">Fail CORE-R1</button>
+    <button class="btn btn-sand btn-sm" data-chaos-type="device" data-chaos-id="CORE-R1" data-chaos-action="recover">Recover CORE-R1</button>
+    <button class="btn btn-outline-purple btn-sm" data-chaos-type="device" data-chaos-id="DIST-SW1" data-chaos-action="fail">Fail DIST-SW1</button>
+    <button class="btn btn-sand btn-sm" data-chaos-type="device" data-chaos-id="DIST-SW1" data-chaos-action="recover">Recover DIST-SW1</button>
+    <button class="btn btn-outline-purple btn-sm" data-chaos-type="link" data-chaos-id="L-R1-D1" data-chaos-action="fail">Fail Link R1↔D1</button>
+    <button class="btn btn-sand btn-sm" data-chaos-type="link" data-chaos-id="L-R1-D1" data-chaos-action="recover">Recover Link R1↔D1</button>
+    <button class="btn btn-outline-purple btn-sm" data-chaos-type="bundle" data-chaos-id="L-A1-D1-PO11" data-chaos-action="fail">Degrade Po11 Member</button>
+    <button class="btn btn-sand btn-sm" data-chaos-type="bundle" data-chaos-id="L-A1-D1-PO11" data-chaos-action="recover">Restore Po11</button>
+  </div>
+  <div class="code-block" id="chaos-output">All devices, routed links, HSRP groups, and LACP bundles are currently UP.</div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/topology.js') }}"></script>
+<script src="{{ url_for('static', filename='js/demo.js') }}"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    window.IDSIPS.initDemoPage();
+  });
+</script>
+{% endblock %}

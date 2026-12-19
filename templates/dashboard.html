@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}SOC Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Enterprise SOC Dashboard</h1>
+    <p>Real-time visibility across Core, Distribution, Access, inline IPS-1/2, passive IDS-1, and 8 enterprise services.</p>
+  </div>
+  <div style="display:flex;gap:10px;">
+    <a href="{{ url_for('demo_page') }}" class="btn btn-primary">Launch Attack Simulation</a>
+    <a href="{{ url_for('topology') }}" class="btn btn-secondary">Open Topology</a>
+  </div>
+</div>
+
+<!-- 10 KPI Cards -->
+<section class="kpi-grid" aria-label="Key Performance Indicators">
+  <div class="kpi-card accent">
+    <div class="kpi-label">Active Alerts</div>
+    <div class="kpi-value" id="kpi-active-alerts">—</div>
+    <div class="kpi-foot">Unresolved / monitoring</div>
+  </div>
+  <div class="kpi-card accent">
+    <div class="kpi-label">Blocked IPs</div>
+    <div class="kpi-value" id="kpi-blocked-ips">—</div>
+    <div class="kpi-foot">Simulated IPS blocklist</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Attacks (24h)</div>
+    <div class="kpi-value" id="kpi-attacks-24h">—</div>
+    <div class="kpi-foot">Seed + live + sim</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Mean Time To Detect</div>
+    <div class="kpi-value" id="kpi-mttd">—</div>
+    <div class="kpi-foot">Rule engine latency</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Mean Time To Block</div>
+    <div class="kpi-value" id="kpi-mttb">—</div>
+    <div class="kpi-foot">IPS auto-response</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Devices Up</div>
+    <div class="kpi-value" id="kpi-devices">—</div>
+    <div class="kpi-foot">All campus layers</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">OSPF Adjacencies</div>
+    <div class="kpi-value" id="kpi-ospf">—</div>
+    <div class="kpi-foot">Area 0 MD5 auth</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">HSRP Active Split</div>
+    <div class="kpi-value" id="kpi-hsrp">—</div>
+    <div class="kpi-foot">DIST-SW1 / DIST-SW2</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">EtherChannels Up</div>
+    <div class="kpi-value" id="kpi-po">—</div>
+    <div class="kpi-foot">LACP dual-homed</div>
+  </div>
+  <div class="kpi-card accent">
+    <div class="kpi-label">Resilience Score</div>
+    <div class="kpi-value" id="kpi-resilience">—</div>
+    <div class="kpi-foot" id="kpi-spof-foot">SPOF check loading</div>
+  </div>
+</section>
+
+<!-- Charts Row 1 -->
+<section class="grid-chart-main">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Alerts Timeline (Last 12 Hours)</div>
+        <div class="card-subtitle">Hourly volume across perimeter IPS and east-west IDS</div>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart-timeline"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Attack Types</div>
+        <div class="card-subtitle">Distribution across 6 rules</div>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart-types"></canvas></div>
+  </div>
+</section>
+
+<!-- Charts Row 2 -->
+<section class="grid-3">
+  <div class="card">
+    <div class="card-header"><div class="card-title">Severity Breakdown</div></div>
+    <div class="chart-wrap"><canvas id="chart-severity"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><div class="card-title">Top Attacker Sources</div></div>
+    <div class="chart-wrap"><canvas id="chart-attackers"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><div class="card-title">Targeted VLANs</div></div>
+    <div class="chart-wrap"><canvas id="chart-vlans"></canvas></div>
+  </div>
+</section>
+
+<!-- MITRE ATT&CK Coverage Strip -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">MITRE ATT&amp;CK Coverage Strip</div>
+      <div class="card-subtitle">Highlighted tiles indicate techniques triggered by recorded alerts</div>
+    </div>
+  </div>
+  <div class="mitre-strip" id="mitre-strip"></div>
+</section>
+
+<!-- Live Ticker + Compliance -->
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Live Alert Ticker</div>
+      <a href="{{ url_for('alerts_page') }}" class="btn btn-sand btn-sm">View All</a>
+    </div>
+    <div class="ticker-list" id="dashboard-ticker"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Management Plane Compliance</div>
+        <div class="card-subtitle">SSH v2 enforced · Telnet disabled everywhere</div>
+      </div>
+      <span class="badge badge-up" id="compliance-score-badge">—%</span>
+    </div>
+    <div id="compliance-list" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+  </div>
+</section>
+
+<!-- 8 Enterprise Services Health Row -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Enterprise Service Health (8 Core Services)</div>
+      <div class="card-subtitle">DNS, DHCP, FTP, Web, Email, NAS, VoIP Gateway, WLC</div>
+    </div>
+    <a href="{{ url_for('servers_page') }}" class="btn btn-sand btn-sm">Inspect Services</a>
+  </div>
+  <div class="service-strip" id="service-health-strip"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  async function loadDashboard() {
+    const data = await window.IDSIPS.apiFetch("/api/stats");
+    const k = data.kpis;
+    window.IDSIPS.updateModePill(data.mode);
+    document.getElementById("kpi-active-alerts").textContent = k.active_alerts;
+    document.getElementById("kpi-blocked-ips").textContent = k.blocked_ips;
+    document.getElementById("kpi-attacks-24h").textContent = k.attacks_24h;
+    document.getElementById("kpi-mttd").textContent = `${k.mttd_ms} ms`;
+    document.getElementById("kpi-mttb").textContent = `${k.mttb_ms} ms`;
+    document.getElementById("kpi-devices").textContent = `${k.devices_up}/${k.devices_total}`;
+    document.getElementById("kpi-ospf").textContent = `${k.ospf_up}/${k.ospf_total}`;
+    document.getElementById("kpi-hsrp").textContent = `${k.hsrp_active_d1} / ${k.hsrp_active_d2}`;
+    document.getElementById("kpi-po").textContent = `${k.etherchannels_up}/${k.etherchannels_total}`;
+    document.getElementById("kpi-resilience").textContent = `${k.resilience_score}%`;
+    document.getElementById("kpi-spof-foot").textContent = `${k.spof_count} Single Points of Failure`;
+
+    window.IDSIPS.renderDashboardCharts(data.charts);
+
+    // MITRE strip
+    const mitreEl = document.getElementById("mitre-strip");
+    mitreEl.innerHTML = data.mitre.map((t) => `
+      <div class="mitre-tile ${t.fired ? "fired" : ""}">
+        <span class="mid">${window.IDSIPS.esc(t.id)} · ${window.IDSIPS.esc(t.rule_id)}</span>
+        <span class="mname">${window.IDSIPS.esc(t.name)}</span>
+        <span class="mtactic">${window.IDSIPS.esc(t.tactic)} ${t.fired ? "· FIRED" : ""}</span>
+      </div>
+    `).join("");
+
+    // Ticker
+    const tick = document.getElementById("dashboard-ticker");
+    tick.innerHTML = (data.ticker || []).map((a) => `
+      <div class="ticker-item">
+        <div>
+          <strong>${window.IDSIPS.esc(a.type)}</strong>
+          <span class="mono"> ${window.IDSIPS.esc(a.src_ip)} → ${window.IDSIPS.esc(a.dst_ip)}</span>
+          <div style="font-size:11px;opacity:0.7;">${window.IDSIPS.esc(a.sensor)} · ${window.IDSIPS.esc(a.rule_id)}</div>
+        </div>
+        <div style="display:flex;gap:5px;align-items:center;">
+          ${window.IDSIPS.severityBadge(a.severity)}
+          ${window.IDSIPS.statusBadge(a.action)}
+        </div>
+      </div>
+    `).join("");
+
+    // Compliance
+    document.getElementById("compliance-score-badge").textContent = `${data.compliance.score}% (${data.compliance.compliant}/${data.compliance.total})`;
+    document.getElementById("compliance-list").innerHTML = data.compliance.devices.map((d) => `
+      <span class="badge badge-up">✓ ${window.IDSIPS.esc(d.hostname)} · SSH v2 / Telnet OFF</span>
+    `).join("");
+
+    // Services
+    document.getElementById("service-health-strip").innerHTML = data.services.map((s) => `
+      <div class="service-pill">
+        <div>
+          <strong style="font-size:12px;">${window.IDSIPS.esc(s.name)}</strong>
+          <div class="mono" style="font-size:11px;opacity:0.7;">${window.IDSIPS.esc(s.ip)}</div>
+        </div>
+        ${window.IDSIPS.statusBadge(s.status)}
+      </div>
+    `).join("");
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    loadDashboard();
+    window.IDSIPS.onEvent("alert", () => loadDashboard());
+    window.IDSIPS.onEvent("topology_update", () => loadDashboard());
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}How It Works - Hinglish Guide{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>How It Works — Hinglish Guide</h1>
+    <p>Bilkul simple bhasha me samjho — recruiter ko confidently explain karne ke liye ready cheat-sheet.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{{ url_for('demo_page') }}" class="btn btn-primary btn-sm">Demo Mode Kholo</a>
+    <a href="{{ url_for('topology') }}" class="btn btn-secondary btn-sm">Topology Dekho</a>
+  </div>
+</div>
+
+<!-- One-line summary -->
+<section class="card card-sand" style="border:2px solid var(--purple-primary);">
+  <div class="card-header" style="margin-bottom:6px;">
+    <div class="card-title">Ye Project Kya Hai? (Ek Line Me)</div>
+    <span class="badge badge-critical">ELEVATOR PITCH</span>
+  </div>
+  <p style="font-size:15px;font-weight:600;margin:0;">
+    Ye ek simulated Enterprise Secure Network aur SOC console hai jahan maine company jaisa redundant network banaya hai aur upar ek IDS/IPS engine lagaya hai jo fake cyber attacks ko live pakadta hai aur IPS mode me block bhi karta hai.
+  </p>
+</section>
+
+<!-- Real-life Examples Grid -->
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header" style="margin-bottom:8px;">
+      <div class="card-title">IDS kya hai? (CCTV wali example)</div>
+      <span class="badge badge-medium">DETECT ONLY</span>
+    </div>
+    <p style="margin:0;font-size:13px;">
+      Socho mall me CCTV camera laga hai. Chor aaye to camera sirf record karega aur guard ko alarm bajake batayega — camera khud chor ko nahi rok sakta. Waise hi humara <strong>IDS-1</strong> passive sensor hai jo SPAN port se traffic ki copy dekhta hai, attack pakadta hai aur alert bhejta hai.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-header" style="margin-bottom:8px;">
+      <div class="card-title">IPS kya hai? (Security Guard wali example)</div>
+      <span class="badge badge-blocked">AUTO-BLOCK</span>
+    </div>
+    <p style="margin:0;font-size:13px;">
+      Ab socho gate pe khada active security guard — agar koi suspicious banda andar aane ki koshish kare to guard turant gate band kar deta hai. Humara <strong>IPS-1 aur IPS-2</strong> inline baithe hain: IPS mode me attack aate hi attacker ki IP simulated blocklist me daal dete hain aur aage ke packets drop ho jaate hain.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-header" style="margin-bottom:8px;">
+      <div class="card-title">VLAN kya hai? (Office ke alag-alag room)</div>
+      <span class="badge badge-up">SEGMENTATION</span>
+    </div>
+    <p style="margin:0;font-size:13px;">
+      Bade office me HR, Finance, IT, Guest sab ek hi hall me nahi baithte — sabke alag-alag rooms hote hain taaki koi guest Finance ki files na dekh le. Humne 7 VLANs banaye hain (<strong>10 HR, 20 FINANCE, 30 IT, 40 GUEST, 50 SERVERS, 60 VOIP, 99 MGMT</strong>) plus <strong>999 BLACKHOLE</strong> unused ports ke liye.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-header" style="margin-bottom:8px;">
+      <div class="card-title">OSPF kya hai? (Google Maps wali example)</div>
+      <span class="badge badge-up">DYNAMIC ROUTING</span>
+    </div>
+    <p style="margin:0;font-size:13px;">
+      Jaise Google Maps traffic ya road block dekhte hi automatic dusra sabse fast rasta dikha deta hai, waise hi <strong>OSPF Area 0</strong> humare Core routers aur Distribution switches ke beech best path calculate karta hai. Agar ek link cut ho jaye to ye khud dusre raste se traffic bhej deta hai.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-header" style="margin-bottom:8px;">
+      <div class="card-title">HSRP kya hai? (Backup Router wali example)</div>
+      <span class="badge badge-blocked">NO DOWNTIME</span>
+    </div>
+    <p style="margin:0;font-size:13px;">
+      Jaise ghar me inverter backup hota hai — light jaate hi fan band nahi hota. Humare paas do multilayer switches hain: <strong>DIST-SW1</strong> aur <strong>DIST-SW2</strong>. DIST-SW1 VLAN 10/20/30/99 ka Active hai aur DIST-SW2 VLAN 40/50/60 ka Active hai. Ek fail hua to 3 second hold timer me dusra sambhal leta hai.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-header" style="margin-bottom:8px;">
+      <div class="card-title">ACL kya hai? (Gate pe guard ki list)</div>
+      <span class="badge badge-medium">FIRST MATCH WINS</span>
+    </div>
+    <p style="margin:0;font-size:13px;">
+      Shaadi ya office ke gate pe guard ke paas list hoti hai — kiska naam hai to andar, nahi hai to bahar. <strong>ACL (Access Control List)</strong> upar se neeche ek-ek rule check karti hai. Jaise <code>GUEST-IN</code> me Guest ko sirf Internet HTTP/HTTPS allow hai, internal <code>10.0.0.0/8</code> (HR, Finance, Servers, MGMT) pe direct DENY hai.
+    </p>
+  </div>
+
+  <div class="card" style="grid-column: span 2;">
+    <div class="card-header" style="margin-bottom:8px;">
+      <div class="card-title">EtherChannel kya hai? (2 raste jod ke ek bada rasta)</div>
+      <span class="badge badge-up">LACP BUNDLE</span>
+    </div>
+    <p style="margin:0;font-size:13px;">
+      Socho do patli single-lane sadkein alag-alag hone ki jagah jod kar ek double-lane highway bana di jaye. Isse speed bhi double milti hai aur agar ek lane repair ke liye band bhi ho jaye to gaadiyan chalti rehti hain. Humne LACP mode active me <strong>Po1, Po11–14, aur Po21–24</strong> bundles banaye hain.
+    </p>
+  </div>
+</section>
+
+<!-- 4-Step Flow -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Ye Lab Kaise Chalta Hai? (4 Simple Steps)</div>
+      <div class="card-subtitle">Architecture flow jo interview me bol sakte ho</div>
+    </div>
+  </div>
+  <div class="grid-4">
+    <div class="card card-sand" style="padding:12px;">
+      <span class="badge badge-low">STEP 1</span>
+      <h4 style="margin:8px 0 4px;">Network Bana Hai</h4>
+      <p style="font-size:12px;margin:0;"><code>network_topology.py</code> me poora Core, Distribution, Access, VLAN, OSPF, HSRP aur ACL single source of truth ke tarah defined hai.</p>
+    </div>
+    <div class="card card-sand" style="padding:12px;">
+      <span class="badge badge-medium">STEP 2</span>
+      <h4 style="margin:8px 0 4px;">Demo Mode me 50 Attack</h4>
+      <p style="font-size:12px;margin:0;"><strong>Demo Mode</strong> me jaake <strong>Run Live Attack Simulation</strong> dabate ho to 50 attacks (10 each: Port Scan, Brute Force, SQLi, DDoS, DNS Tunneling) fire hote hain.</p>
+    </div>
+    <div class="card card-sand" style="padding:12px;">
+      <span class="badge badge-blocked">STEP 3</span>
+      <h4 style="margin:8px 0 4px;">IDS Pakdega, IPS Block Karega</h4>
+      <p style="font-size:12px;margin:0;"><code>detection_engine.py</code> 6 MITRE-mapped rules se attack pakadta hai. IDS mode me sirf alert; IPS mode me auto-block + 15 min TTL.</p>
+    </div>
+    <div class="card card-sand" style="padding:12px;">
+      <span class="badge badge-up">STEP 4</span>
+      <h4 style="margin:8px 0 4px;">Dashboard Pe Dekho</h4>
+      <p style="font-size:12px;margin:0;">SSE live feed, charts, MITRE strip, active alerts, blocklist aur Resilience Score (100% / 0 SPOF) turant update ho jaate hain.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Demo Mode Button Guide + Screenshot -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Demo Mode Me Kaunsa Button Kab Dabana Hai?</div>
+      <div class="card-subtitle">Exact app button names — live screen share ke time koi confusion nahi</div>
+    </div>
+  </div>
+  <div class="grid-2" style="align-items:start;">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Step</th><th>Exact Button / Control</th><th>Kya Hota Hai &amp; Kya Bolna Hai</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono">1</td>
+            <td><strong>IPS Mode (Auto-Block)</strong> dropdown</td>
+            <td>Recruiter ko dikhao ki abhi IPS mode active hai, baad me IDS mode bhi switch karke difference dikha sakte ho.</td>
+          </tr>
+          <tr>
+            <td class="mono">2</td>
+            <td><strong>Run Live Attack Simulation</strong></td>
+            <td>50 shuffled attacks bhejta hai. Progress bar, Detected/Blocked count, aur right side Live Alert Feed dekhte jao.</td>
+          </tr>
+          <tr>
+            <td class="mono">3</td>
+            <td><strong>Load Demo Case Studies</strong></td>
+            <td>3 ready stories load hoti hain — Case 1 (Port Scan), Case 2 (Brute Force ACL), Case 3 (VLAN Hopping). Card pe click karke kholo.</td>
+          </tr>
+          <tr>
+            <td class="mono">4</td>
+            <td><strong>Play</strong> / <strong>Next Step</strong> / <strong>Prev Step</strong></td>
+            <td>Har step me packet evidence, rule ID, MITRE technique aur topology pe glowing attack path highlight hota hai.</td>
+          </tr>
+          <tr>
+            <td class="mono">5</td>
+            <td><strong>Fail DIST-SW1</strong> / <strong>Fail Link R1↔D1</strong></td>
+            <td>Chaos console me failure inject karo aur neeche output me OSPF/EtherChannel reconvergence dikhao.</td>
+          </tr>
+          <tr>
+            <td class="mono">6</td>
+            <td><strong>Reset Lab</strong></td>
+            <td>Demo khatam hone ke baad ya dobara dikhane se pehle poora lab fresh healthy state pe le aao.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <div style="border-radius:14px;overflow:hidden;border:2px solid var(--sand-border);background:var(--forest-deep);">
+        <img src="{{ url_for('static', filename='images/demo_live_sim.png') }}" alt="Demo Mode live attack simulation screenshot" style="width:100%;display:block;">
+      </div>
+      <div style="font-size:11px;margin-top:6px;opacity:0.78;">
+        Real screenshot: Demo Mode live 50-attack simulation chalte hue (progress bar, attack path, aur live BLOCKED alerts).
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

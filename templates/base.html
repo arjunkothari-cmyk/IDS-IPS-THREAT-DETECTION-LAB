@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}{{ app_name }}{% endblock %} — {{ app_subtitle }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2l8 4v6c0 5.5-3.8 9.8-8 11-4.2-1.2-8-5.5-8-11V6l8-4z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">IDS-IPS Lab</div>
+          <div class="brand-sub">Enterprise SOC</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <a href="{{ url_for('dashboard') }}" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a href="{{ url_for('topology') }}" class="nav-link {% if active_page == 'topology' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M12 12L6.5 17M12 12L17.5 17"/></svg>
+          <span>Network Topology</span>
+        </a>
+        <a href="{{ url_for('alerts_page') }}" class="nav-link {% if active_page == 'alerts' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+          <span>IDS/IPS Alerts</span>
+        </a>
+        <a href="{{ url_for('vlan_routing') }}" class="nav-link {% if active_page == 'vlan_routing' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg>
+          <span>VLAN &amp; Routing</span>
+        </a>
+        <a href="{{ url_for('servers_page') }}" class="nav-link {% if active_page == 'servers' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>
+          <span>Servers</span>
+        </a>
+        <a href="{{ url_for('demo_page') }}" class="nav-link {% if active_page == 'demo' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Demo Mode</span>
+        </a>
+        <a href="{{ url_for('how_it_works_hinglish') }}" class="nav-link {% if active_page == 'hinglish' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>How It Works - Hinglish Guide</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div>
+            <strong>{{ current_user.username if current_user.is_authenticated else 'Guest' }}</strong>
+            <div class="role">{{ current_user.role if current_user.is_authenticated else '' }}</div>
+          </div>
+          <form method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-secondary btn-sm">Sign Out</button>
+          </form>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <header class="topbar">
+        <div class="sim-banner" role="status" aria-live="polite">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+            <path d="M12 2l8 4v6c0 5.5-3.8 9.8-8 11-4.2-1.2-8-5.5-8-11V6l8-4z"/>
+          </svg>
+          <span>Lab Simulation Only - No Real Network Blocking</span>
+        </div>
+
+        <div class="topbar-right">
+          <span class="mode-pill {% if sensor_mode == 'IPS' %}is-ips{% endif %}" id="global-mode-pill">MODE: {{ sensor_mode }}</span>
+          <span class="mode-pill" title="Real-time event channel">
+            <span class="sse-dot" id="sse-status-dot"></span>
+            <span id="sse-status-text">LIVE SSE</span>
+          </span>
+        </div>
+      </header>
+
+      <main class="page-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/sse.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

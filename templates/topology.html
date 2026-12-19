@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Network Topology{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Interactive Enterprise Topology</h1>
+    <p>Click any device or link to inspect interfaces, OSPF neighbors, HSRP states, ACLs, SSH compliance, and running config.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button class="btn btn-sand btn-sm" id="btn-export-png">Export PNG</button>
+    <button class="btn btn-secondary btn-sm" id="btn-topo-reset">Reset View</button>
+    <button class="btn btn-outline-purple btn-sm" id="btn-fail-selected" disabled>Fail Selected</button>
+  </div>
+</div>
+
+<!-- Overlay Toggles -->
+<div class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+  <div class="tabs" role="tablist" aria-label="Topology overlays">
+    <button class="tab-btn active" data-overlay="l2">Layer 2 (VLANs &amp; LACP)</button>
+    <button class="tab-btn" data-overlay="l3">Layer 3 (OSPF Area 0)</button>
+    <button class="tab-btn" data-overlay="hsrp">HSRP (Active/Standby)</button>
+    <button class="tab-btn" data-overlay="security">Security (IDS/IPS)</button>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;font-size:12px;">
+    <span class="badge badge-up" id="topo-resilience-badge">Resilience: —%</span>
+    <span class="badge badge-neutral" id="topo-ospf-badge">OSPF: —</span>
+  </div>
+</div>
+
+<!-- SVG Canvas -->
+<div class="topo-wrap">
+  <svg id="topology-svg" class="topo-svg" aria-label="Enterprise Secure Campus Network Topology"></svg>
+</div>
+
+<!-- Drawer Backdrop & Side Drawer -->
+<div class="drawer-backdrop" id="topo-backdrop"></div>
+<aside class="drawer" id="topo-drawer" aria-label="Device or Link Details">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <h3 id="drawer-title">Device Details</h3>
+    <button class="btn btn-sand btn-sm" id="btn-close-drawer">Close</button>
+  </div>
+  <div id="drawer-body"></div>
+</aside>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/topology.js') }}"></script>
+<script>
+  let currentTopo = null;
+  let currentOverlay = "l2";
+  let selectedDevice = null;
+
+  function openDrawer(title, html) {
+    document.getElementById("drawer-title").textContent = title;
+    document.getElementById("drawer-body").innerHTML = html;
+    document.getElementById("topo-backdrop").classList.add("open");
+    document.getElementById("topo-drawer").classList.add("open");
+  }
+
+  function closeDrawer() {
+    document.getElementById("topo-backdrop").classList.remove("open");
+    document.getElementById("topo-drawer").classList.remove("open");
+  }
+
+  function draw() {
+    const svg = document.getElementById("topology-svg");
+    if (!currentTopo) return;
+    document.getElementById("topo-resilience-badge").textContent = `Resilience: ${currentTopo.resilience.score}% (${currentTopo.resilience.spof_count} SPOF)`;
+    document.getElementById("topo-ospf-badge").textContent = `OSPF FULL: ${currentTopo.ospf_state.up}/${currentTopo.ospf_state.total}`;
+
+    window.IDSIPS.renderTopologySvg(svg, currentTopo, {
+      overlay: currentOverlay,
+      selectedId: selectedDevice ? selectedDevice.id : null,
+      onSelectDevice: async (dev) => {
+        selectedDevice = dev;
+        const failBtn = document.getElementById("btn-fail-selected");
+        failBtn.disabled = false;
+        failBtn.textContent = dev.status === "DOWN" ? `Recover ${dev.id}` : `Fail ${dev.id}`;
+        draw();
+
+        const detail = await window.IDSIPS.apiFetch(`/api/devices/${encodeURIComponent(dev.id)}`);
+        const ifRows = (detail.interfaces || []).map((i) =>
+          `<tr><td class="mono">${window.IDSIPS.esc(i.name)}</td><td class="mono">${window.IDSIPS.esc(i.ip || "—")}</td><td>${i.vlan ?? "—"}</td><td>${window.IDSIPS.esc(i.desc)}</td></tr>`
+        ).join("");
+        const hsrpHtml = detail.hsrp_groups && detail.hsrp_groups.length
+          ? `<div><strong>HSRP Groups</strong><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${detail.hsrp_groups.map((g) => `<span class="badge ${g.state === "Active" ? "badge-blocked" : "badge-neutral"}">G${g.group_id}: ${g.state} (p${g.priority})</span>`).join("")}</div></div>`
+          : "";
+        const ospfHtml = detail.ospf_neighbors && detail.ospf_neighbors.length
+          ? `<div><strong>OSPF Neighbors</strong><div style="display:flex;flex-direction:column;gap:4px;margin-top:6px;">${detail.ospf_neighbors.map((n) => `<div class="mono" style="font-size:11px;">${window.IDSIPS.esc(n.local)} ↔ ${window.IDSIPS.esc(n.neighbor)} (${window.IDSIPS.esc(n.subnet)}) — ${window.IDSIPS.statusBadge(n.state)}</div>`).join("")}</div></div>`
+          : "";
+
+        openDrawer(detail.hostname, `
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${window.IDSIPS.statusBadge(detail.status)}
+            <span class="badge badge-neutral">${window.IDSIPS.esc(detail.model)}</span>
+            ${detail.ssh_only ? '<span class="badge badge-up">✓ SSH v2 / Telnet OFF</span>' : ""}
+          </div>
+          <p style="font-size:13px;margin:0;">${window.IDSIPS.esc(detail.role)}</p>
+          <div style="font-size:12px;"><strong>Mgmt IP:</strong> <span class="mono">${window.IDSIPS.esc(detail.mgmt_ip || "—")}</span> · <strong>Loopback:</strong> <span class="mono">${window.IDSIPS.esc(detail.loopback_ip || "—")}</span></div>
+          ${hsrpHtml}
+          ${ospfHtml}
+          <div>
+            <strong>Interfaces</strong>
+            <div class="table-wrap" style="margin-top:6px;">
+              <table class="data-table"><thead><tr><th>Port</th><th>IP</th><th>VLAN</th><th>Desc</th></tr></thead><tbody>${ifRows}</tbody></table>
+            </div>
+          </div>
+          <div>
+            <strong>Running Config Excerpt</strong>
+            <pre class="code-block" style="margin-top:6px;">${window.IDSIPS.esc(detail.running_config)}</pre>
+          </div>
+        `);
+      },
+      onSelectLink: (link) => {
+        openDrawer(`Link ${link.id}`, `
+          <div style="display:flex;gap:8px;">
+            ${window.IDSIPS.statusBadge(link.status)}
+            <span class="badge badge-neutral">${window.IDSIPS.esc(link.type.toUpperCase())}</span>
+            ${link.bundle ? `<span class="badge badge-blocked">LACP ${window.IDSIPS.esc(link.bundle)}</span>` : ""}
+          </div>
+          <p style="font-size:13px;"><strong>Endpoints:</strong> <span class="mono">${window.IDSIPS.esc(link.source)} (${window.IDSIPS.esc(link.src_port)}) ↔ ${window.IDSIPS.esc(link.target)} (${window.IDSIPS.esc(link.dst_port)})</span></p>
+          <p style="font-size:13px;"><strong>Subnet:</strong> <span class="mono">${window.IDSIPS.esc(link.subnet || "L2 Trunk / Access")}</span> · <strong>OSPF Cost:</strong> ${link.cost}</p>
+        `);
+      },
+    });
+  }
+
+  async function refreshTopology() {
+    currentTopo = await window.IDSIPS.apiFetch("/api/topology");
+    draw();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    refreshTopology();
+    document.querySelectorAll("[data-overlay]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-overlay]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentOverlay = btn.getAttribute("data-overlay");
+        draw();
+      });
+    });
+    document.getElementById("btn-close-drawer").addEventListener("click", closeDrawer);
+    document.getElementById("topo-backdrop").addEventListener("click", closeDrawer);
+    document.getElementById("btn-export-png").addEventListener("click", () => {
+      window.IDSIPS.exportSvgAsPng(document.getElementById("topology-svg"));
+    });
+    document.getElementById("btn-topo-reset").addEventListener("click", () => {
+      selectedDevice = null;
+      document.getElementById("btn-fail-selected").disabled = true;
+      closeDrawer();
+      refreshTopology();
+    });
+    document.getElementById("btn-fail-selected").addEventListener("click", async () => {
+      if (!selectedDevice) return;
+      const action = selectedDevice.status === "DOWN" ? "recover" : "fail";
+      await window.IDSIPS.apiFetch("/api/chaos", {
+        method: "POST",
+        body: { target_type: "device", target_id: selectedDevice.id, action },
+      });
+      await refreshTopology();
+      selectedDevice = currentTopo.devices.find((d) => d.id === selectedDevice.id);
+      document.getElementById("btn-fail-selected").textContent = selectedDevice.status === "DOWN" ? `Recover ${selectedDevice.id}` : `Fail ${selectedDevice.id}`;
+      window.IDSIPS.toast(`${selectedDevice.id} set to ${selectedDevice.status}`);
+    });
+    window.IDSIPS.onEvent("topology_update", refreshTopology);
+  });
+</script>
+{% endblock %}

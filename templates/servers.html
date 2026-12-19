@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Enterprise Servers{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Enterprise Services &amp; Server Farm</h1>
+    <p>8 core infrastructure services monitored across VLAN 50 (Servers), VLAN 60 (VoIP), and VLAN 99 (WLC/APs).</p>
+  </div>
+</div>
+
+<section class="grid-2" id="servers-grid"></section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const EXTRA_METRICS = {
+    DNS: "Queries/min: 184 · Cache hit: 91% · Forwarder: ISP-R",
+    DHCP: "Pool utilization: 38% (96/250 leases) · Option 150 active",
+    FTP: "Active sessions: 2 · RISK: Cleartext auth — recommend SFTP/FTPS",
+    WEB: "HTTP 80 -> HTTPS 443 redirect ON · Latency: 14 ms · IPS-1 inline",
+    EMAIL: "SMTP 25/587 · POP3 110/995 · Queue: 0 pending",
+    NAS: "Storage usage: 62% (6.2 TB / 10 TB) · SMB3 signing enabled",
+    VOIP: "Registered IP phones: 8/8 · Active calls: 2 · CME ready",
+    WLC: "AP1 & AP2 online · ENT-CORP (VLAN 10): 14 clients · ENT-GUEST (VLAN 40): 6 clients",
+  };
+
+  async function loadServers() {
+    const data = await window.IDSIPS.apiFetch("/api/stats");
+    const grid = document.getElementById("servers-grid");
+    grid.innerHTML = data.services.map((s) => `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">${window.IDSIPS.esc(s.name)} (${window.IDSIPS.esc(s.host)})</div>
+            <div class="mono" style="font-size:12px;opacity:0.78;">${window.IDSIPS.esc(s.ip)} · VLAN ${s.vlan} · ${window.IDSIPS.esc(s.ports)}</div>
+          </div>
+          ${window.IDSIPS.statusBadge(s.status)}
+        </div>
+        <p style="font-size:13px;margin:0 0 8px;">${window.IDSIPS.esc(s.note)}</p>
+        <div style="font-size:12px;background:#E8DCC3;padding:8px 10px;border-radius:10px;margin-bottom:8px;">
+          <strong>Metrics:</strong> ${window.IDSIPS.esc(EXTRA_METRICS[s.id] || "Healthy")}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;gap:8px;flex-wrap:wrap;">
+          <span><strong>ACL Permitted:</strong> ${window.IDSIPS.esc(s.allowed_by_acl)}</span>
+          <span class="badge ${s.active_alerts > 0 ? "badge-critical" : "badge-up"}">${s.active_alerts} active alert(s)</span>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  document.addEventListener("DOMContentLoaded", loadServers);
+</script>
+{% endblock %}

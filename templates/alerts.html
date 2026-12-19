@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% block title %}IDS/IPS Alerts{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>IDS/IPS Alerts &amp; Blocklist</h1>
+    <p>Filter, inspect, acknowledge, resolve, and manage the simulated IPS blocklist.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <button class="btn btn-secondary btn-sm" id="btn-toggle-mode">Switch to {{ 'IDS' if sensor_mode == 'IPS' else 'IPS' }} Mode</button>
+    <a class="btn btn-sand btn-sm" id="link-export-csv" href="/api/alerts/export.csv">Export CSV</a>
+    <a class="btn btn-sand btn-sm" id="link-export-json" href="/api/alerts/export.json">Export JSON</a>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tab-alerts">Alert Feed</button>
+  <button class="tab-btn" id="tab-blocklist">Simulated Blocklist</button>
+</div>
+
+<!-- Alerts Panel -->
+<section class="card" id="panel-alerts">
+  <div style="display:grid;grid-template-columns:2fr repeat(4,1fr);gap:10px;margin-bottom:14px;">
+    <input class="input" id="filter-q" placeholder="Search IP, rule ID, MITRE, title...">
+    <select class="select" id="filter-type">
+      <option value="">All Types</option>
+      <option value="Port Scan">Port Scan</option>
+      <option value="Brute Force">Brute Force</option>
+      <option value="SQL Injection">SQL Injection</option>
+      <option value="DDoS">DDoS</option>
+      <option value="DNS Tunneling">DNS Tunneling</option>
+      <option value="VLAN Hopping">VLAN Hopping</option>
+    </select>
+    <select class="select" id="filter-severity">
+      <option value="">All Severities</option>
+      <option value="CRITICAL">CRITICAL</option>
+      <option value="HIGH">HIGH</option>
+      <option value="MEDIUM">MEDIUM</option>
+      <option value="LOW">LOW</option>
+    </select>
+    <select class="select" id="filter-status">
+      <option value="">All Statuses</option>
+      <option value="BLOCKED">BLOCKED</option>
+      <option value="DETECTED">DETECTED</option>
+      <option value="ACKNOWLEDGED">ACKNOWLEDGED</option>
+      <option value="RESOLVED">RESOLVED</option>
+    </select>
+    <select class="select" id="filter-sensor">
+      <option value="">All Sensors</option>
+      <option value="IPS-1">IPS-1</option>
+      <option value="IPS-2">IPS-2</option>
+      <option value="IDS-1">IDS-1</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Time</th><th>Rule</th><th>Type</th><th>Severity</th><th>Source → Target</th><th>VLAN</th><th>Sensor</th><th>Status</th><th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="alerts-tbody"></tbody>
+    </table>
+  </div>
+
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+    <span id="alerts-page-info" style="font-size:12px;">—</span>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-sand btn-sm" id="btn-prev-page">Prev</button>
+      <button class="btn btn-sand btn-sm" id="btn-next-page">Next</button>
+    </div>
+  </div>
+</section>
+
+<!-- Blocklist Panel -->
+<section class="card" id="panel-blocklist" style="display:none;">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Active &amp; Historical Blocklist (Simulated Database Table)</div>
+      <div class="card-subtitle">Whitelisted infrastructure IPs can never be auto-blocked</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+    <input class="input" id="manual-block-ip" placeholder="IP to block (e.g. 203.0.113.99)" style="max-width:240px;">
+    <input class="input" id="manual-block-reason" placeholder="Reason" style="max-width:300px;">
+    <button class="btn btn-primary btn-sm" id="btn-manual-block">Add Block</button>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>IP Address</th><th>Rule</th><th>Sensor</th><th>Reason</th><th>Dropped</th><th>Status</th><th>Action</th></tr>
+      </thead>
+      <tbody id="blocklist-tbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Alert Detail Drawer -->
+<div class="drawer-backdrop" id="alert-backdrop"></div>
+<aside class="drawer" id="alert-drawer" aria-label="Alert Details">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <h3 id="alert-drawer-title">Alert Detail</h3>
+    <button class="btn btn-sand btn-sm" id="btn-close-alert-drawer">Close</button>
+  </div>
+  <div id="alert-drawer-body"></div>
+</aside>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let page = 1;
+  let totalPages = 1;
+  let currentMode = "{{ sensor_mode }}";
+
+  function buildFilterQuery() {
+    const params = new URLSearchParams();
+    const q = document.getElementById("filter-q").value.trim();
+    const t = document.getElementById("filter-type").value;
+    const s = document.getElementById("filter-severity").value;
+    const st = document.getElementById("filter-status").value;
+    const sn = document.getElementById("filter-sensor").value;
+    if (q) params.set("q", q);
+    if (t) params.set("type", t);
+    if (s) params.set("severity", s);
+    if (st) params.set("status", st);
+    if (sn) params.set("sensor", sn);
+    return params;
+  }
+
+  async function loadAlerts() {
+    const params = buildFilterQuery();
+    document.getElementById("link-export-csv").href = `/api/alerts/export.csv?${params.toString()}`;
+    document.getElementById("link-export-json").href = `/api/alerts/export.json?${params.toString()}`;
+    params.set("page", page);
+    params.set("per_page", 20);
+    const data = await window.IDSIPS.apiFetch(`/api/alerts?${params.toString()}`);
+    totalPages = data.pages;
+    document.getElementById("alerts-page-info").textContent = `Page ${data.page} of ${data.pages} (${data.total} alerts)`;
+
+    const tbody = document.getElementById("alerts-tbody");
+    tbody.innerHTML = data.items.map((a) => `
+      <tr class="clickable" data-alert-id="${a.id}">
+        <td class="mono">${window.IDSIPS.esc(a.created_at.slice(11, 19))}</td>
+        <td class="mono">${window.IDSIPS.esc(a.rule_id)}</td>
+        <td><strong>${window.IDSIPS.esc(a.type)}</strong></td>
+        <td>${window.IDSIPS.severityBadge(a.severity)}</td>
+        <td class="mono">${window.IDSIPS.esc(a.src_ip)} → ${window.IDSIPS.esc(a.dst_ip)}</td>
+        <td>${a.vlan ?? "—"}</td>
+        <td>${window.IDSIPS.esc(a.sensor)}</td>
+        <td>${window.IDSIPS.statusBadge(a.status)}</td>
+        <td>${window.IDSIPS.statusBadge(a.action)}</td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll("tr").forEach((tr) => {
+      tr.addEventListener("click", () => {
+        const alert = data.items.find((x) => x.id === Number(tr.getAttribute("data-alert-id")));
+        if (alert) openAlertDrawer(alert);
+      });
+    });
+  }
+
+  function openAlertDrawer(a) {
+    document.getElementById("alert-drawer-title").textContent = `Alert #${a.id} · ${a.rule_id}`;
+    document.getElementById("alert-drawer-body").innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${window.IDSIPS.severityBadge(a.severity)}
+        ${window.IDSIPS.statusBadge(a.status)}
+        ${window.IDSIPS.statusBadge(a.action)}
+        ${(a.mitre_ids || []).map((m) => `<span class="badge badge-neutral mono">${window.IDSIPS.esc(m)}</span>`).join("")}
+      </div>
+      <h4 style="margin:6px 0 2px;">${window.IDSIPS.esc(a.title)}</h4>
+      <p style="font-size:13px;margin:0;">${window.IDSIPS.esc(a.explanation)}</p>
+      <div style="font-size:12px;">
+        <strong>Source:</strong> <span class="mono">${window.IDSIPS.esc(a.src_ip)}</span> →
+        <strong>Target:</strong> <span class="mono">${window.IDSIPS.esc(a.dst_ip)}</span><br>
+        <strong>Sensor:</strong> ${window.IDSIPS.esc(a.sensor)} · <strong>Confidence:</strong> ${a.confidence}% · <strong>Source Tag:</strong> ${window.IDSIPS.esc(a.source)}
+      </div>
+      <div>
+        <strong>Evidence</strong>
+        <pre class="code-block" style="margin-top:6px;">${window.IDSIPS.esc(JSON.stringify(a.evidence, null, 2))}</pre>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button class="btn btn-primary btn-sm" onclick="doAlertAction(${a.id},'BLOCK')">Block IP</button>
+        <button class="btn btn-sand btn-sm" onclick="doAlertAction(${a.id},'UNBLOCK')">Unblock</button>
+        <button class="btn btn-secondary btn-sm" onclick="doAlertAction(${a.id},'ACKNOWLEDGE')">Acknowledge</button>
+        <button class="btn btn-outline-purple btn-sm" onclick="doAlertAction(${a.id},'RESOLVE')">Resolve</button>
+      </div>
+    `;
+    document.getElementById("alert-backdrop").classList.add("open");
+    document.getElementById("alert-drawer").classList.add("open");
+  }
+
+  window.doAlertAction = async function (id, action) {
+    try {
+      const updated = await window.IDSIPS.apiFetch(`/api/alerts/${id}/action`, { method: "POST", body: { action } });
+      openAlertDrawer(updated);
+      loadAlerts();
+      loadBlocklist();
+      window.IDSIPS.toast(`Alert #${id}: ${action} completed.`);
+    } catch (err) {
+      window.IDSIPS.toast(err.message);
+    }
+  };
+
+  async function loadBlocklist() {
+    const data = await window.IDSIPS.apiFetch("/api/blocklist");
+    document.getElementById("blocklist-tbody").innerHTML = data.items.map((b) => `
+      <tr>
+        <td class="mono"><strong>${window.IDSIPS.esc(b.ip)}</strong></td>
+        <td class="mono">${window.IDSIPS.esc(b.rule_id)}</td>
+        <td>${window.IDSIPS.esc(b.sensor)}</td>
+        <td>${window.IDSIPS.esc(b.reason)}</td>
+        <td class="tabular">${b.dropped_count}</td>
+        <td>${window.IDSIPS.statusBadge(b.active ? "BLOCKED" : "INACTIVE")}</td>
+        <td>${b.active ? `<button class="btn btn-sand btn-sm" onclick="unblockIp('${window.IDSIPS.esc(b.ip)}')">Unblock</button>` : "—"}</td>
+      </tr>
+    `).join("");
+  }
+
+  window.unblockIp = async function (ip) {
+    await window.IDSIPS.apiFetch(`/api/blocklist?ip=${encodeURIComponent(ip)}`, { method: "DELETE" });
+    loadBlocklist();
+    window.IDSIPS.toast(`Unblocked ${ip}`);
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    loadAlerts();
+    loadBlocklist();
+
+    ["filter-q", "filter-type", "filter-severity", "filter-status", "filter-sensor"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", () => { page = 1; loadAlerts(); });
+      if (id === "filter-q") document.getElementById(id).addEventListener("input", () => { page = 1; loadAlerts(); });
+    });
+
+    document.getElementById("btn-prev-page").addEventListener("click", () => { if (page > 1) { page--; loadAlerts(); } });
+    document.getElementById("btn-next-page").addEventListener("click", () => { if (page < totalPages) { page++; loadAlerts(); } });
+    document.getElementById("btn-close-alert-drawer").addEventListener("click", () => {
+      document.getElementById("alert-backdrop").classList.remove("open");
+      document.getElementById("alert-drawer").classList.remove("open");
+    });
+    document.getElementById("alert-backdrop").addEventListener("click", () => {
+      document.getElementById("alert-backdrop").classList.remove("open");
+      document.getElementById("alert-drawer").classList.remove("open");
+    });
+
+    document.getElementById("tab-alerts").addEventListener("click", () => {
+      document.getElementById("tab-alerts").classList.add("active");
+      document.getElementById("tab-blocklist").classList.remove("active");
+      document.getElementById("panel-alerts").style.display = "block";
+      document.getElementById("panel-blocklist").style.display = "none";
+    });
+    document.getElementById("tab-blocklist").addEventListener("click", () => {
+      document.getElementById("tab-blocklist").classList.add("active");
+      document.getElementById("tab-alerts").classList.remove("active");
+      document.getElementById("panel-alerts").style.display = "none";
+      document.getElementById("panel-blocklist").style.display = "block";
+      loadBlocklist();
+    });
+
+    document.getElementById("btn-manual-block").addEventListener("click", async () => {
+      const ip = document.getElementById("manual-block-ip").value.trim();
+      const reason = document.getElementById("manual-block-reason").value.trim() || "Manual analyst block";
+      try {
+        await window.IDSIPS.apiFetch("/api/blocklist", { method: "POST", body: { ip, reason } });
+        document.getElementById("manual-block-ip").value = "";
+        loadBlocklist();
+        window.IDSIPS.toast(`Blocked ${ip} (simulated).`);
+      } catch (err) { window.IDSIPS.toast(err.message); }
+    });
+
+    document.getElementById("btn-toggle-mode").addEventListener("click", async () => {
+      const next = currentMode === "IPS" ? "IDS" : "IPS";
+      const res = await window.IDSIPS.apiFetch("/api/mode", { method: "POST", body: { mode: next } });
+      currentMode = res.mode;
+      window.IDSIPS.updateModePill(currentMode);
+      document.getElementById("btn-toggle-mode").textContent = `Switch to ${currentMode === "IPS" ? "IDS" : "IPS"} Mode`;
+      window.IDSIPS.toast(`Global mode switched to ${currentMode}.`);
+    });
+  });
+</script>
+{% endblock %}

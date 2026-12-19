@@ -1,0 +1,29 @@
+! ==========================================================
+! Paste-ready CLI config for CORE-R2
+! Generated from network_topology.py (single source of truth)
+! ==========================================================
+!
+hostname CORE-R2
+!
+enable secret 9 $9$secure_hash_placeholder
+ip domain-name enterprise.lab
+ip ssh version 2
+ip ssh time-out 60
+login block-for 120 attempts 3 within 60
+banner motd ^Authorized Enterprise Access Only - Lab Simulation^
+!
+router ospf 1
+ router-id 10.255.0.2
+ passive-interface default
+ no passive-interface GigabitEthernet0/1
+ no passive-interface GigabitEthernet0/2
+ no passive-interface GigabitEthernet0/3
+ default-information originate always
+!
+ip nat inside source list NAT-ACL interface GigabitEthernet0/0 overload
+line vty 0 4
+ transport input ssh
+ access-class VTY-ADMIN in
+ exec-timeout 5 0
+ login local
+end

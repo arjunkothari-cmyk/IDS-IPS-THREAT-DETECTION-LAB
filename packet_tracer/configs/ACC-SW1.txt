@@ -1,0 +1,29 @@
+! ==========================================================
+! Paste-ready CLI config for ACC-SW1
+! Generated from network_topology.py (single source of truth)
+! ==========================================================
+!
+hostname ACC-SW1
+!
+enable secret 9 $9$secure_hash_placeholder
+ip domain-name enterprise.lab
+ip ssh version 2
+ip ssh time-out 60
+login block-for 120 attempts 3 within 60
+banner motd ^Authorized Enterprise Access Only - Lab Simulation^
+!
+spanning-tree mode rapid-pvst
+spanning-tree portfast bpduguard default
+ip dhcp snooping
+ip dhcp snooping vlan 10,20,30,40,50,60
+interface range FastEthernet0/23-24
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+!
+line vty 0 4
+ transport input ssh
+ access-class VTY-ADMIN in
+ exec-timeout 5 0
+ login local
+end
